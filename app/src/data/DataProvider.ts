@@ -37,6 +37,7 @@ export interface DataProvider {
   createLeave(r: LeaveRecord): Promise<Result<LeaveRecord>>;
   updateLeave(r: LeaveRecord): Promise<Result<LeaveRecord>>;
   deleteLeave(id: string): Promise<Result<void>>;
+  restoreLeave(id: string): Promise<Result<void>>;
 
   createHoliday(h: Holiday): Promise<Result<Holiday>>;
   updateHoliday(h: Holiday): Promise<Result<Holiday>>;

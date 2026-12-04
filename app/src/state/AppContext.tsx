@@ -13,6 +13,17 @@ import { DEFAULT_SETTINGS, type AppData, type AppSettings, type Employee, type H
 import { LocalProvider, markSeeded } from '@/data/LocalProvider';
 import { SupabaseProvider } from '@/data/SupabaseProvider';
 import { loadSupabaseConfig } from '@/data/supabaseConfig';
+import {
+  loadQuotaMap,
+  saveQuotaMap,
+  loadQuotaDefaults,
+  saveQuotaDefaults,
+  quotaKey,
+  getEmployeeAnnualQuota,
+  type QuotaMap,
+  type QuotaDefaults,
+} from '@/data/quotas';
+import { applyTheme, loadTheme, type ThemeMode } from '@/lib/theme';
 import type { DataProvider, Result } from '@/data/DataProvider';
 import type { AppError } from '@/data/DataProvider';
 
@@ -67,6 +78,15 @@ interface AppCtx {
   deleteHoliday: (id: string) => Promise<Result<void>>;
 
   saveSettings: (s: AppSettings) => Promise<Result<AppSettings>>;
+
+  quotas: QuotaMap;
+  quotaDefaults: QuotaDefaults;
+  getAnnualQuota: (employeeId: string, year: number) => number;
+  setEmployeeAnnualQuota: (employeeId: string, year: number, days: number | null) => void;
+  setDefaultAnnualQuota: (days: number) => void;
+
+  theme: ThemeMode;
+  toggleTheme: () => void;
 }
 
 const Ctx = createContext<AppCtx | null>(null);
@@ -101,6 +121,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const toastSeq = useRef(0);
   const today = useMemo(() => todayInOrg(), []);
+  const [quotas, setQuotas] = useState<QuotaMap>(() => loadQuotaMap());
+  const [quotaDefaults, setQuotaDefaults] = useState<QuotaDefaults>(() => loadQuotaDefaults());
+  const [theme, setTheme] = useState<ThemeMode>(() => {
+    const initialTheme = loadTheme();
+    applyTheme(initialTheme);
+    return initialTheme;
+  });
 
   const dismissToast = useCallback((id: string) => {
     setToasts((t) => t.filter((x) => x.id !== id));
@@ -288,12 +315,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const restoreLeave = useCallback<AppCtx['restoreLeave']>(
     (id) =>
-      providerRef.current.deleteLeave(id).then((res) => {
-        applyResult(res, () =>
-          setData((d) => ({
-            ...d,
-            leaves: d.leaves.map((r) => (r.id === id ? { ...r, deletedAt: null } : r)),
-          })),
+      providerRef.current.restoreLeave(id).then((res) => {
+        applyResult(
+          res,
+          () =>
+            setData((d) => ({
+              ...d,
+              leaves: d.leaves.map((r) => (r.id === id ? { ...r, deletedAt: null } : r)),
+            })),
+          '已還原假單',
         );
         return res;
       }),
@@ -336,6 +366,50 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [applyResult],
   );
 
+  const getAnnualQuota = useCallback(
+    (employeeId: string, year: number) => getEmployeeAnnualQuota(quotas, quotaDefaults, employeeId, year),
+    [quotas, quotaDefaults],
+  );
+
+  const setEmployeeAnnualQuota = useCallback(
+    (employeeId: string, year: number, days: number | null) => {
+      if (readOnly) return;
+      setQuotas((prev) => {
+        const next = { ...prev };
+        const key = quotaKey(employeeId, year);
+        if (days === null || !Number.isFinite(days)) {
+          delete next[key];
+        } else {
+          next[key] = Math.max(0, Math.round(days * 2) / 2);
+        }
+        saveQuotaMap(next);
+        return next;
+      });
+      toast('已更新年度配額', { tone: 'ok' });
+    },
+    [readOnly, toast],
+  );
+
+  const setDefaultAnnualQuota = useCallback(
+    (days: number) => {
+      if (readOnly) return;
+      const clamped = Math.max(0, Math.min(60, Math.round(days * 2) / 2));
+      const next = { annual: clamped };
+      setQuotaDefaults(next);
+      saveQuotaDefaults(next);
+      toast('已更新預設年假配額', { tone: 'ok' });
+    },
+    [readOnly, toast],
+  );
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => {
+      const next: ThemeMode = prev === 'dark' ? 'light' : 'dark';
+      applyTheme(next);
+      return next;
+    });
+  }, []);
+
   const value: AppCtx = {
     data,
     today,
@@ -360,6 +434,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
     updateHoliday,
     deleteHoliday,
     saveSettings,
+    quotas,
+    quotaDefaults,
+    getAnnualQuota,
+    setEmployeeAnnualQuota,
+    setDefaultAnnualQuota,
+    theme,
+    toggleTheme,
   };
 
   void loaded;

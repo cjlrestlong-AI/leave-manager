@@ -175,6 +175,26 @@ const paths: Record<string, ReactNode> = {
       <circle cx="15" cy="12" r="6" />
     </>
   ),
+  annual: (
+    <>
+      <rect x="3" y="4" width="18" height="17" rx="2" />
+      <path d="M3 9h18M8 2.5v3M16 2.5v3M8 13h2v2H8zM14 13h2v2h-2zM8 17h2v2H8z" />
+    </>
+  ),
+  shield: (
+    <>
+      <path d="M12 3l7.5 3v6c0 4.5-3.2 7.8-7.5 9-4.3-1.2-7.5-4.5-7.5-9V6L12 3z" />
+      <path d="M12 8.5v4M12 15.5h.01" />
+    </>
+  ),
+  chart: (
+    <>
+      <path d="M4 19.5h16" />
+      <rect x="5.5" y="11" width="3" height="8.5" rx="0.8" />
+      <rect x="10.5" y="6" width="3" height="13.5" rx="0.8" />
+      <rect x="15.5" y="9" width="3" height="10.5" rx="0.8" />
+    </>
+  ),
 };
 
 export type IconName = keyof typeof paths;

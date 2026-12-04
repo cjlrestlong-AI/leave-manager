@@ -2,13 +2,14 @@ import { useEffect, useState, useCallback } from 'react';
 
 export type RouteName =
   | 'dashboard'
+  | 'annual'
   | 'calendar'
   | 'timeline'
   | 'leaves'
   | 'employees'
   | 'settings';
 
-const VALID: RouteName[] = ['dashboard', 'calendar', 'timeline', 'leaves', 'employees', 'settings'];
+const VALID: RouteName[] = ['dashboard', 'annual', 'calendar', 'timeline', 'leaves', 'employees', 'settings'];
 
 function parseHash(): { route: RouteName; query: URLSearchParams } {
   const raw = typeof window !== 'undefined' ? window.location.hash.replace(/^#\/?/, '') : '';

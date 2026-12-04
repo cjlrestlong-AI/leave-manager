@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react';
 import { PageHeader } from '@/components/PageHeader';
-import { Button, Icon, Input, Badge, Avatar, Chip, EmptyState } from '@/components/ui';
+import { Button, Icon, Input, Badge, Avatar, Chip, EmptyState, Select } from '@/components/ui';
 import { useApp } from '@/state/AppContext';
 import { useDerived } from '@/domain/selectors';
 import { useLeaveEditor } from '@/state/LeaveEditor';
 import { LEAVE_TYPES, leaveTypeMeta } from '@/domain/constants';
-import { calculateDuration } from '@/domain/duration';
+import { calculateDuration, formatDays } from '@/domain/duration';
 import { halfLabel, isSingleDay } from '@/domain/leave';
 import { formatRange, compareISO } from '@/lib/date';
+import { downloadCSV } from '@/lib/download';
 import type { HalfDay, LeaveRecord, LeaveTypeId } from '@/domain/types';
 
 type SortKey = 'start' | 'days' | 'name';
@@ -26,7 +27,7 @@ function HalfIcons({ rec }: { rec: LeaveRecord }) {
   return (
     <span className="half-icons">
       {icons.map((h, i) => (
-        <Icon key={i} name={h === 'am' ? 'sun' : 'moon'} size={12} title={halfLabel(h)} />
+        <Icon key={i} name={h === 'am' ? 'sun' : 'moon'} size={13} title={halfLabel(h)} />
       ))}
     </span>
   );
@@ -37,10 +38,20 @@ export function LeavesPage() {
   const derived = useDerived(data, today);
   const editor = useLeaveEditor();
   const [query, setQuery] = useState('');
+  const [yearFilter, setYearFilter] = useState<string>('all');
   const [typeFilter, setTypeFilter] = useState<LeaveTypeId | 'all'>('all');
   const [status, setStatus] = useState<StatusFilter>('active');
   const [sortKey, setSortKey] = useState<SortKey>('start');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
+
+  const years = useMemo(() => {
+    const set = new Set<string>([today.slice(0, 4)]);
+    for (const r of data.leaves) {
+      set.add(r.startDate.slice(0, 4));
+      set.add(r.endDate.slice(0, 4));
+    }
+    return [...set].sort().reverse();
+  }, [data.leaves, today]);
 
   const rows = useMemo(() => {
     const all = data.leaves;
@@ -49,6 +60,9 @@ export function LeavesPage() {
       if (status === 'active' && r.deletedAt) return false;
       if (status === 'deleted' && !r.deletedAt) return false;
       if (typeFilter !== 'all' && r.type !== typeFilter) return false;
+      if (yearFilter !== 'all') {
+        if (!r.startDate.startsWith(yearFilter) && !r.endDate.startsWith(yearFilter)) return false;
+      }
       if (q) {
         const name = derived.employeeById.get(r.employeeId)?.name.toLowerCase() ?? '';
         const note = (r.note ?? '').toLowerCase();
@@ -63,11 +77,16 @@ export function LeavesPage() {
         const da = calculateDuration(a, data.settings, derived.holidayMap);
         const db = calculateDuration(b, data.settings, derived.holidayMap);
         cmp = da - db;
-      } else cmp = (derived.employeeById.get(a.employeeId)?.name ?? '').localeCompare(derived.employeeById.get(b.employeeId)?.name ?? '', 'zh-Hant-HK');
+      } else {
+        cmp = (derived.employeeById.get(a.employeeId)?.name ?? '').localeCompare(
+          derived.employeeById.get(b.employeeId)?.name ?? '',
+          'zh-Hant-HK',
+        );
+      }
       return sortDir === 'asc' ? cmp : -cmp;
     });
     return list;
-  }, [data.leaves, data.settings, derived.employeeById, derived.holidayMap, query, typeFilter, status, sortKey, sortDir]);
+  }, [data.leaves, data.settings, derived.employeeById, derived.holidayMap, query, yearFilter, typeFilter, status, sortKey, sortDir]);
 
   function toggleSort(key: SortKey) {
     if (sortKey === key) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
@@ -77,24 +96,58 @@ export function LeavesPage() {
     }
   }
 
+  function exportCSV() {
+    const headers = ['同事', '部門', '假別', '開始日', '結束日', '時段', '天數', '狀態', '備註'];
+    const csvRows = rows.map((r) => {
+      const emp = derived.employeeById.get(r.employeeId);
+      const meta = leaveTypeMeta(r.type);
+      const days = calculateDuration(r, data.settings, derived.holidayMap);
+      const halfText = isSingleDay(r.startDate, r.endDate)
+        ? halfLabel(r.startHalf)
+        : `${halfLabel(r.startHalf)} → ${halfLabel(r.endHalf)}`;
+      const st = r.deletedAt
+        ? '已刪除'
+        : compareISO(r.endDate, today) < 0
+          ? '已結束'
+          : compareISO(r.startDate, today) <= 0
+            ? '休假中'
+            : '即將休假';
+      return [emp?.name ?? '（已移除同事）', emp?.team ?? '', meta.label, r.startDate, r.endDate, halfText, days, st, r.note ?? ''];
+    });
+    downloadCSV(`假單明細-${today}.csv`, headers, csvRows);
+  }
+
   const sortIndicator = (key: SortKey) => (sortKey === key ? (sortDir === 'asc' ? ' ↑' : ' ↓') : '');
 
   return (
     <div className="page">
       <PageHeader
-        title="假單"
+        title="假單列表"
         description={`共 ${rows.length} 筆`}
         actions={
-          !readOnly && status === 'active' ? (
-            <Button variant="primary" iconLeft="plus" onClick={() => editor.open()}>
-              登錄假單
-            </Button>
-          ) : null
+          <>
+            {rows.length > 0 ? (
+              <Button variant="secondary" iconLeft="download" onClick={exportCSV}>
+                匯出 CSV
+              </Button>
+            ) : null}
+            {!readOnly && status === 'active' ? (
+              <Button variant="primary" iconLeft="plus" onClick={() => editor.open()}>
+                登錄假單
+              </Button>
+            ) : null}
+          </>
         }
       />
 
       <div className="leaves-toolbar">
         <Input value={query} onChange={setQuery} placeholder="搜尋同事或備註…" prefix={<Icon name="search" size={15} />} />
+        <Select
+          label=""
+          value={yearFilter}
+          onChange={setYearFilter}
+          options={[{ value: 'all', label: '全部年份' }, ...years.map((y) => ({ value: y, label: `${y} 年` }))]}
+        />
         <SegmentedStatus value={status} onChange={setStatus} />
       </div>
 
@@ -125,7 +178,7 @@ export function LeavesPage() {
                 </th>
                 <th>假別</th>
                 <th className="sortable" onClick={() => toggleSort('start')}>
-                  日期區間{sortIndicator('start')}
+                  請假日期區間{sortIndicator('start')}
                 </th>
                 <th className="sortable th--num" onClick={() => toggleSort('days')}>
                   天數{sortIndicator('days')}
@@ -141,11 +194,13 @@ export function LeavesPage() {
                 const emp = derived.employeeById.get(r.employeeId);
                 const days = calculateDuration(r, data.settings, derived.holidayMap);
                 const deleted = Boolean(r.deletedAt);
+                const isNow = !deleted && compareISO(r.startDate, today) <= 0 && compareISO(today, r.endDate) <= 0;
+                const isFuture = !deleted && compareISO(r.startDate, today) > 0;
                 return (
                   <tr key={r.id} className={deleted ? 'data-table__row--deleted' : undefined}>
                     <td>
                       <span className="row-gap-2">
-                        <Avatar name={emp?.name ?? ''} seed={emp?.colorSeed ?? 0} size={24} />
+                        <Avatar name={emp?.name ?? ''} seed={emp?.colorSeed ?? 0} size={26} />
                         <span className="truncate">{emp?.name ?? '（已移除同事）'}</span>
                       </span>
                     </td>
@@ -154,15 +209,23 @@ export function LeavesPage() {
                         {meta.label}
                       </span>
                     </td>
-                    <td className="tnum">
+                    <td className="tnum col-date-range">
                       <span className="row-gap-2">
-                        {formatRange(r.startDate, r.endDate, 'short')}
+                        <strong>{formatRange(r.startDate, r.endDate, 'short')}</strong>
                         <HalfIcons rec={r} />
                       </span>
                     </td>
-                    <td className="th--num tnum">{days}</td>
+                    <td className="th--num tnum col-days-strong">{formatDays(days)} 天</td>
                     <td>
-                      {deleted ? <Badge tone="warn">已刪除</Badge> : <Badge tone="neutral">生效中</Badge>}
+                      {deleted ? (
+                        <Badge tone="warn">已刪除</Badge>
+                      ) : isNow ? (
+                        <Badge tone="ok">休假中</Badge>
+                      ) : isFuture ? (
+                        <Badge tone="info">即將休假</Badge>
+                      ) : (
+                        <Badge tone="neutral">已結束</Badge>
+                      )}
                     </td>
                     <td className="col-note truncate" title={r.note ?? ''}>
                       {r.note ?? '—'}

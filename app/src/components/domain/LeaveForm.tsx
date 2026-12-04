@@ -153,7 +153,7 @@ export function LeaveForm({
         />
 
         <div className="leave-form__row">
-          <DateField label="開始日" value={startDate} onChange={handleStart} min={today} required />
+          <DateField label="開始日" value={startDate} onChange={handleStart} required />
           <div className="leave-form__quick">
             <button type="button" className="chip chip--clickable" onClick={() => { handleStart(today); setEndDate(today); }}>
               今天
@@ -166,6 +166,9 @@ export function LeaveForm({
             </button>
           </div>
         </div>
+        {startDate && compareISO(startDate, today) < 0 ? (
+          <p className="leave-form__past-hint">正在補登過往休假紀錄（早於今天），系統仍會正常計入統計。</p>
+        ) : null}
 
         <DateField label="結束日" value={endDate} onChange={setEndDate} min={startDate} required />
 

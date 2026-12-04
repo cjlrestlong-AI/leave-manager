@@ -11,6 +11,7 @@ import './styles/utilities.css';
 import './styles/app.css';
 import './styles/components.css';
 import './styles/pages.css';
+import './styles/redesign.css';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('找不到 #root');

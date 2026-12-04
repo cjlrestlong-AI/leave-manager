@@ -150,7 +150,82 @@
   --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
 
   /* ── 佈局 ── */
-  --sidebar-w: 232px;
-  --topbar-h: 56px;
-  --container-max: 1360px;
+  --sidebar-w: 244px;
+  --topbar-h: 58px;
+  --container-max: 1440px;
+
+  /* ── 強化預警強調色（高對比但仍與墨綠和諧） ── */
+  --alert-red: #dc2626;
+  --alert-red-bg: #fef2f2;
+  --alert-red-border: #fecaca;
+  --alert-amber: #d97706;
+  --alert-amber-bg: #fffbeb;
+  --alert-amber-border: #fde68a;
+}
+
+/* ============================================================
+   深色模式（Deep Pine Dark Theme）
+   ============================================================ */
+[data-theme='dark'] {
+  --bg-canvas: #0f1713;
+  --bg-surface: #16211c;
+  --bg-subtle: #1d2b24;
+  --bg-inset: #131d18;
+
+  --green-50: #1a2e24;
+  --green-100: #223d30;
+  --green-200: #2f5543;
+  --green-300: #4c8268;
+  --green-400: #66a385;
+  --green-500: #4f8f70;
+  --green-600: #3f7e60;
+  --green-700: #509675;
+  --green-800: #2d5d46;
+  --green-900: #183226;
+
+  --primary: #4c9a74;
+  --primary-hover: #5cb087;
+  --primary-active: #3d8260;
+  --primary-subtle: rgba(76, 154, 116, 0.16);
+  --primary-border: rgba(76, 154, 116, 0.36);
+
+  --text-primary: #edf4f0;
+  --text-secondary: #b4c5bc;
+  --text-muted: #7f9489;
+  --text-inverse: #0f1713;
+  --text-on-primary: #f5fbf8;
+
+  --border: #25362e;
+  --border-strong: #344a3f;
+
+  --warn-700: #fbbf24;
+  --warn-600: #f59e0b;
+  --warn-500: #d97706;
+  --warn-bg: rgba(245, 158, 11, 0.14);
+  --warn-border: rgba(245, 158, 11, 0.34);
+
+  --danger-700: #fca5a5;
+  --danger-600: #f87171;
+  --danger-500: #ef4444;
+  --danger-bg: rgba(239, 68, 68, 0.14);
+  --danger-border: rgba(239, 68, 68, 0.34);
+
+  --ok-600: #4ade80;
+  --ok-bg: rgba(74, 222, 128, 0.12);
+  --ok-border: rgba(74, 222, 128, 0.28);
+
+  --info-600: #60a5fa;
+  --info-bg: rgba(96, 165, 250, 0.12);
+  --info-border: rgba(96, 165, 250, 0.28);
+
+  --alert-red: #f87171;
+  --alert-red-bg: rgba(239, 68, 68, 0.15);
+  --alert-red-border: rgba(248, 113, 113, 0.38);
+  --alert-amber: #fbbf24;
+  --alert-amber-bg: rgba(245, 158, 11, 0.14);
+  --alert-amber-border: rgba(251, 191, 36, 0.34);
+
+  --sh-1: 0 1px 3px rgba(0, 0, 0, 0.28);
+  --sh-2: 0 6px 20px -6px rgba(0, 0, 0, 0.45);
+  --sh-3: 0 16px 36px -12px rgba(0, 0, 0, 0.6);
 }

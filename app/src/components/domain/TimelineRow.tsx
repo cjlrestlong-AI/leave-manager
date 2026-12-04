@@ -1,10 +1,11 @@
 import { useMemo } from 'react';
 import { cn } from '@/lib/cn';
 import { Avatar } from '@/components/ui';
-import { eachDay, compareISO, type ISODate } from '@/lib/date';
+import { eachDay, compareISO, formatRange, type ISODate } from '@/lib/date';
 import { leaveTypeMeta } from '@/domain/constants';
-import { formatRange } from '@/lib/date';
-import type { Employee, HalfDay, LeaveRecord } from '@/domain/types';
+import { calculateDuration, formatDays } from '@/domain/duration';
+import type { HolidayMap } from '@/domain/holidays';
+import type { AppSettings, Employee, HalfDay, LeaveRecord } from '@/domain/types';
 
 interface TimelineRowProps {
   employee: Employee;
@@ -12,12 +13,14 @@ interface TimelineRowProps {
   rangeStart: ISODate;
   rangeEnd: ISODate;
   dayWidth: number;
+  settings: AppSettings;
+  holidayMap: HolidayMap;
   onOpenRecord: (id: string) => void;
+  onClickEmployee?: (employeeId: string) => void;
 }
 
 interface Seg {
-  recordId: string;
-  type: LeaveRecord['type'];
+  record: LeaveRecord;
   startIdx: number;
   endIdx: number;
   startHalf: HalfDay;
@@ -31,11 +34,21 @@ function halfForDay(r: LeaveRecord, day: ISODate): HalfDay {
   return 'full';
 }
 
-export function TimelineRow({ employee, records, rangeStart, rangeEnd, dayWidth, onOpenRecord }: TimelineRowProps) {
-  const total = eachDay(rangeStart, rangeEnd).length;
+export function TimelineRow({
+  employee,
+  records,
+  rangeStart,
+  rangeEnd,
+  dayWidth,
+  settings,
+  holidayMap,
+  onOpenRecord,
+  onClickEmployee,
+}: TimelineRowProps) {
+  const days = useMemo(() => eachDay(rangeStart, rangeEnd), [rangeStart, rangeEnd]);
+  const total = days.length;
 
   const segments = useMemo<Seg[]>(() => {
-    const days = eachDay(rangeStart, rangeEnd);
     const out: Seg[] = [];
     let cur: Seg | null = null;
     days.forEach((d, i) => {
@@ -48,41 +61,59 @@ export function TimelineRow({ employee, records, rangeStart, rangeEnd, dayWidth,
         }
         return;
       }
-      if (cur && cur.recordId === rec.id) {
+      if (cur && cur.record.id === rec.id) {
         cur.endIdx = i;
         cur.endHalf = half;
       } else {
         if (cur) out.push(cur);
-        cur = { recordId: rec.id, type: rec.type, startIdx: i, endIdx: i, startHalf: half, endHalf: half };
+        cur = { record: rec, startIdx: i, endIdx: i, startHalf: half, endHalf: half };
       }
     });
     if (cur) out.push(cur);
     return out;
-  }, [records, rangeStart, rangeEnd]);
+  }, [days, records]);
 
   return (
     <div className="tl-row">
-      <div className="tl-row__name">
-        <Avatar name={employee.name} seed={employee.colorSeed} size={24} />
-        <span className="tl-row__label truncate">{employee.name}</span>
-      </div>
+      <button
+        type="button"
+        className="tl-row__name"
+        onClick={() => onClickEmployee?.(employee.id)}
+        title={`檢視 ${employee.name} 的全年個人管理`}
+      >
+        <Avatar name={employee.name} seed={employee.colorSeed} size={28} />
+        <div className="tl-row__id">
+          <span className="tl-row__label truncate">{employee.name}</span>
+          {employee.team ? <span className="tl-row__team truncate">{employee.team}</span> : null}
+        </div>
+      </button>
       <div className="tl-row__track" style={{ width: total * dayWidth }}>
         {segments.map((s) => {
-          const meta = leaveTypeMeta(s.type);
+          const meta = leaveTypeMeta(s.record.type);
+          const dur = calculateDuration(s.record, settings, holidayMap);
           const leftPad = s.startHalf === 'pm' ? dayWidth / 2 : 0;
           const rightPad = s.endHalf === 'am' ? dayWidth / 2 : 0;
           const left = s.startIdx * dayWidth + leftPad;
-          const width = (s.endIdx - s.startIdx + 1) * dayWidth - leftPad - rightPad - 3;
+          const width = Math.max(8, (s.endIdx - s.startIdx + 1) * dayWidth - leftPad - rightPad - 3);
+          const rangeText = formatRange(s.record.startDate, s.record.endDate, 'short');
+          const tooltip = `${employee.name} · ${meta.label} · ${rangeText}（${formatDays(dur)} 天）${s.record.note ? ` · ${s.record.note}` : ''}`;
+
           return (
             <button
-              key={s.recordId}
+              key={s.record.id}
               type="button"
               className={cn('tl-bar', `tl-bar--${s.startHalf}`, `tl-bar--end-${s.endHalf}`)}
               style={{ left, width, background: meta.hex }}
-              title={`${meta.label} · ${formatRange(rangeStart, rangeEnd, 'short')}`}
-              onClick={() => onOpenRecord(s.recordId)}
+              title={tooltip}
+              onClick={() => onOpenRecord(s.record.id)}
             >
-              {width > 42 ? <span className="tl-bar__label truncate">{meta.label}</span> : null}
+              {width > 74 ? (
+                <span className="tl-bar__label truncate">
+                  {meta.label} · {formatDays(dur)}天
+                </span>
+              ) : width > 34 ? (
+                <span className="tl-bar__label truncate">{meta.label}</span>
+              ) : null}
             </button>
           );
         })}

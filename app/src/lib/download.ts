@@ -16,6 +16,21 @@ export function downloadJSON(filename: string, data: unknown): void {
   downloadBlob(filename, JSON.stringify(data, null, 2), 'application/json');
 }
 
+function escapeCSVCell(val: string | number | null | undefined): string {
+  const s = val == null ? '' : String(val);
+  if (/[",\r\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+  return s;
+}
+
+/** 匯出 CSV（附帶 UTF-8 BOM，讓 Excel 開啟繁體中文不亂碼） */
+export function downloadCSV(filename: string, headers: string[], rows: Array<Array<string | number | null | undefined>>): void {
+  const lines = [
+    headers.map(escapeCSVCell).join(','),
+    ...rows.map((r) => r.map(escapeCSVCell).join(',')),
+  ];
+  downloadBlob(filename, `\uFEFF${lines.join('\r\n')}`, 'text/csv');
+}
+
 export async function copyText(text: string): Promise<boolean> {
   try {
     if (navigator.clipboard && window.isSecureContext) {

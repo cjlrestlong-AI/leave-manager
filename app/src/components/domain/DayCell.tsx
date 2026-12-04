@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { cn } from '@/lib/cn';
 import { Icon } from '@/components/ui';
 import { dayOfWeek } from '@/lib/date';
@@ -13,6 +13,9 @@ interface DayCellProps {
   isToday: boolean;
   inMonth: boolean;
   conflict: boolean;
+  atLimit?: boolean;
+  focused?: boolean;
+  threshold?: number;
   employeeById: Map<string, Employee>;
   onPickDate: (date: string) => void;
   onOpenRecord: (id: string) => void;
@@ -33,13 +36,14 @@ export function DayCell({
   isToday,
   inMonth,
   conflict,
+  atLimit = false,
+  focused = false,
+  threshold = 2,
   employeeById,
   onPickDate,
   onOpenRecord,
-  maxPills = 3,
+  maxPills = 4,
 }: DayCellProps) {
-  const [expanded, setExpanded] = useState(false);
-
   const pills = useMemo<CellPill[]>(() => {
     if (!occupancy) return [];
     const byRec = new Map<string, { recordId: string; employeeId: string; type: LeaveTypeId; halves: Set<HalfDay> }>();
@@ -61,9 +65,10 @@ export function DayCell({
 
   const dayNum = Number(date.slice(8, 10));
   const isWeekend = dayOfWeek(date) === 0 || dayOfWeek(date) === 6;
+  const distinct = occupancy?.distinct ?? 0;
 
-  const visible = expanded || pills.length <= maxPills ? pills : pills.slice(0, maxPills);
-  const hiddenCount = expanded ? 0 : Math.max(0, pills.length - maxPills);
+  const visible = pills.length <= maxPills ? pills : pills.slice(0, maxPills);
+  const hiddenCount = Math.max(0, pills.length - maxPills);
 
   return (
     <div
@@ -72,6 +77,8 @@ export function DayCell({
         !inMonth && 'cell--adjacent',
         isToday && 'cell--today',
         conflict && 'cell--conflict',
+        !conflict && atLimit && 'cell--atlimit',
+        focused && 'cell--focused',
         holiday && 'cell--holiday',
       )}
       onClick={() => onPickDate(date)}
@@ -83,12 +90,19 @@ export function DayCell({
           {dayNum}
         </span>
         {conflict ? (
-          <span className="cell__flag" title="這天放假人數超過上限">
-            <Icon name="warning" size={14} />
+          <span className="cell__flag cell__flag--over tnum" title={`這天 ${distinct} 人同時放假，超過上限 ${threshold} 人`}>
+            <Icon name="warning" size={12} />
+            {distinct}/{threshold}
           </span>
+        ) : atLimit ? (
+          <span className="cell__flag cell__flag--at tnum" title={`這天 ${distinct} 人放假，已達上限 ${threshold} 人`}>
+            {distinct}/{threshold}
+          </span>
+        ) : distinct > 0 ? (
+          <span className="cell__count tnum">{distinct}人</span>
         ) : null}
       </div>
-      {holiday ? <div className="cell__holiday truncate">{holiday.name}</div> : null}
+      {holiday ? <div className="cell__holiday truncate" title={holiday.name}>{holiday.name}</div> : null}
 
       <div className="cell__pills">
         {visible.map((p) => (
@@ -101,9 +115,7 @@ export function DayCell({
           />
         ))}
         {hiddenCount > 0 ? (
-          <button type="button" className="cell__more" onClick={(e) => { e.stopPropagation(); setExpanded(true); }}>
-            +{hiddenCount}
-          </button>
+          <span className="cell__more">+{hiddenCount} 位（點擊查看）</span>
         ) : null}
       </div>
     </div>

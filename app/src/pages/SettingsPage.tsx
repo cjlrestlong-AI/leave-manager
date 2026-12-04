@@ -30,7 +30,7 @@ function Stepper({ value, min, max, onChange, suffix }: { value: number; min: nu
 }
 
 export function SettingsPage() {
-  const { data, readOnly, saveSettings, today, deleteHoliday, addHoliday, toast } = useApp();
+  const { data, readOnly, saveSettings, today, deleteHoliday, addHoliday, toast, quotas, quotaDefaults, setDefaultAnnualQuota } = useApp();
   const s = data.settings;
 
   const [holYear, setHolYear] = useState(Number(today.slice(0, 4)));
@@ -78,7 +78,7 @@ export function SettingsPage() {
   }
 
   function exportData() {
-    downloadJSON(`leave-data-${today}.json`, data);
+    downloadJSON(`leave-data-${today}.json`, { ...data, quotas, quotaDefaults });
   }
 
   function onImportFile(e: React.ChangeEvent<HTMLInputElement>) {
@@ -87,11 +87,20 @@ export function SettingsPage() {
     const reader = new FileReader();
     reader.onload = () => {
       try {
-        const parsed = JSON.parse(String(reader.result)) as typeof data;
+        const parsed = JSON.parse(String(reader.result)) as typeof data & {
+          quotas?: Record<string, number>;
+          quotaDefaults?: { annual?: number };
+        };
         writeJSON('employees', parsed.employees ?? []);
         writeJSON('leaves', parsed.leaves ?? []);
         writeJSON('holidays', parsed.holidays ?? []);
         writeJSON('settings', parsed.settings ?? {});
+        if (parsed.quotas && typeof parsed.quotas === 'object') {
+          writeJSON('quotas', parsed.quotas);
+        }
+        if (parsed.quotaDefaults && typeof parsed.quotaDefaults === 'object') {
+          writeJSON('quota-defaults', parsed.quotaDefaults);
+        }
         window.location.reload();
       } catch {
         toast('匯入失敗：檔案格式不正確', { tone: 'danger' });
@@ -163,6 +172,13 @@ export function SettingsPage() {
               <span className="setting-row__desc">未來幾天內的假期會出現在提醒（預設 7 天）</span>
             </div>
             <Stepper value={s.reminderLeadDays} min={0} max={60} suffix=" 天" onChange={(v) => set('reminderLeadDays', v)} />
+          </div>
+          <div className="setting-row">
+            <div className="setting-row__text">
+              <span className="setting-row__label">預設年度年假配額</span>
+              <span className="setting-row__desc">未單獨設定配額的同事皆套用此天數（可在年度管理或同事頁個別調整）</span>
+            </div>
+            <Stepper value={quotaDefaults.annual} min={0} max={60} suffix=" 天" onChange={setDefaultAnnualQuota} />
           </div>
           <div className="setting-row">
             <Switch label="週末自動排除" description="計算天數時不計週末" checked={s.excludeWeekends} onChange={(v) => set('excludeWeekends', v)} />

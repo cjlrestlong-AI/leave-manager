@@ -240,6 +240,17 @@ export class SupabaseProvider implements DataProvider {
     }
   }
 
+  async restoreLeave(id: string): Promise<Result<void>> {
+    if (this.guard()) return this.guard() as Result<void>;
+    try {
+      const { error } = await this.client.from('leave_records').update({ deleted_at: null }).eq('id', id);
+      if (error) return err({ kind: 'NETWORK', message: error.message });
+      return ok(undefined);
+    } catch (e) {
+      return err(networkError(e));
+    }
+  }
+
   async createHoliday(h: Holiday): Promise<Result<Holiday>> {
     if (this.guard()) return this.guard() as Result<Holiday>;
     try {

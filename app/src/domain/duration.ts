@@ -95,6 +95,34 @@ export function calculateDuration(
   return calculateBreakdown(r, settings, holidays).total;
 }
 
+/** 計算假單落在指定日期區間 [rangeStart, rangeEnd] 內的有效請假天數（解決跨月／跨年重複計算問題） */
+export function calculateDurationInRange(
+  r: LeaveRecord,
+  rangeStart: ISODate,
+  rangeEnd: ISODate,
+  settings: Pick<AppSettings, 'excludeWeekends' | 'excludeHolidays' | 'halfDayRounding'>,
+  holidays: HolidayMap,
+): number {
+  if (r.endDate < rangeStart || r.startDate > rangeEnd) return 0;
+  if (r.startDate >= rangeStart && r.endDate <= rangeEnd) {
+    return calculateDuration(r, settings, holidays);
+  }
+  const days = expandRecordToDays(r);
+  let raw = 0;
+  let halfDays = 0;
+  for (const d of days) {
+    if (d.date < rangeStart || d.date > rangeEnd) continue;
+    const holiday = holidays.get(d.date) ?? null;
+    const weekend = isWeekend(d.date);
+    const countable = !(settings.excludeWeekends && weekend) && !(settings.excludeHolidays && holiday);
+    if (!countable) continue;
+    raw += d.portion;
+    if (d.portion < 1) halfDays += 1;
+  }
+  const total = settings.halfDayRounding === 'round-up' ? raw + halfDays * 0.5 : raw;
+  return roundHalf(total);
+}
+
 /** 無條件捨去到 0.5 的倍率，避免浮點誤差（0.30000000000000004 之類） */
 export function roundHalf(n: number): number {
   return Math.round(n * 2) / 2;
